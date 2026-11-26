@@ -6,6 +6,12 @@
 
 | 日期 | 提交 | 一句话 |
 | --- | --- | --- |
+| 2026-11-25 | 本次（`v1.3.31`） | **运行环境只认 D 盘**：`D:\HSArriverTurbo` 不可写时直接弹窗报错（写清原因），**不再静默回退 `%LOCALAPPDATA%`**；同时移除旧位置的自动迁移逻辑，启动过程不再读 C 盘。C 盘旧运行目录可安全删除（约 1.5 GB） |
+| 2026-11-25 | 本次（`v1.3.30`） | **运行环境默认放到 D 盘**：`D:\HSArriverTurbo`（原 `%LOCALAPPDATA%\HSArriverTurbo`）。C 盘 AppData 对便携版 exe 的写入会被环境策略拒绝（`0x80070005`，解压/日志直接失败），换盘后不再受限；D 盘不可用时自动回退原目录，`--home` / `HSARRIVER_HOME` 仍可覆盖。旧位置的 `data`（昵称 / 校准 ROI / 投降策略）首次启动自动迁移一次 |
+| 2026-11-25 | 本次（`v1.3.29`） | **修复「第二次启动直接失败」**：启动器用 `StreamWriter(path, append)` 打开 `console.log`（本质 `FileShare.Read`），第一个实例的 pythonw 继承句柄后一直占着写权限 —— 再启动就抛 `UnauthorizedAccessException`，退出码 1（计划任务显示 0x1），看起来像路径写错。改为 `FileShare.ReadWrite` 共享写打开，并加兜底：连共享写都打不开就换 `console-<时分秒>.log`，绝不让启动失败 |
+| 2026-11-24 | 本次（`v1.3.28`） | **修复便携版「保存了自动投降却显示已关闭」**：FSM 的投降配置读取器硬编码了 `FSM_action.py` 同目录的 `ui_config.json`，而便携版网页保存写到固定数据目录（`HSARRIVER_DATA`）—— 两边不是同一份文件，FSM 永远读不到，回落默认值 `enabled=false`。这不仅影响显示，**自动投降/卡组识别投降在便携版里实际从未生效过**。现在统一走 `config.CONFIG_PATH`；同时 exe 的 app 段不再打包 `ui_config.json`（内含战网昵称/日志路径的隐私，且便携模式根本不读它） |
+| 2026-11-19 | 本次（`v1.3.27`） | **exe 改「一次安装、后续快速启动」**：单文件 exe 的负载拆成 python/app 两段（页脚 `HSATZIP3`）——python 段（~600MB，依赖不变则**内容指纹**不变）解压到 `python-<指纹>` **跨版本复用**，app 段（~20MB）按版本解压。升级新 exe 只重解压 app（秒级），不再每次全量重解压 1-3 分钟（旧布局每换版本重解一份完整运行时，6 周攒了 17 份 ~620MB、共 ~10GB）。解压期间弹**置顶进度窗**（winexe 没有控制台，原来是"点了没反应干等"）。用户数据不再放版本目录：启动器设 `HSARRIVER_DATA` 指向固定 `data` 目录，`config.py` 在那里读写 `ui_config.json`（首次自动从 app 目录迁移），升级不丢设置/校准；`web_ui` / `selfcheck` / `calibrate_roi` 统一走 `config.CONFIG_PATH`。`build-exe.ps1` 重写：两段 zip + 内容指纹缓存（依赖未变连 python 段 zip 都不用重打，构建大幅加速），`-SkipZip` 参数删除（缓存机制取代） |
+| 2026-11-03 | 本次（`v1.3.27`） | **修复「控制台启动失败」误报**：启动器原来用 `cmd /c pythonw web_ui.py > log` 拉起控制台，而 pythonw 是 GUI 子系统程序、cmd 不会等它，退出判定在 2.5 秒后必然成立 —— 于是**每次启动都弹「控制台启动失败（exit 0）」错误框，而服务其实已经在跑**。现在直接启动解释器、异步把输出写进 `app\log\console.log`，只有进程**以非 0 退出**才报错。同时给 pywebview 钉住 .NET Framework 运行时（pythonnet 退回 coreclr 时 `System.Windows.Forms` 必然加载失败、窗口打不开），窗口失败时把 traceback 写入 `app\log\window_error.log` |
 | 2026-10-31 | 本次 | **重写 README**：按 v1.3.26 的界面重排（状态台 / 设置抽屉 / 实时进度），新增「界面导览」与「常见问题」表格，删掉过期的三列卡片截图；main 分支同步到 1.3.26，无 OCR 版拆到 `no-ocr` 分支 |
 | 2026-10-28 | 本次（`v1.3.26`） | **发版**：控制台改为「状态台 + 设置抽屉」、状态卡显示实时进度（回合/回合方/最近日志）、四个挂机开关改动即保存；依赖补装 `mcp==2.3.0`（自检不再提示缺 mcp） |
 | 2026-10-28 | 本次 | **状态卡显示实时进度**：第几回合 / 我方还是对方回合 / 最近一条日志（`/api/status` 新增 `turn`、`my_turn`、`last_log`），挂机时不用翻日志就知道卡在哪一步 |

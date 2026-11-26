@@ -20,10 +20,11 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(__version__, version.VERSION)
 
     def test_launcher_build_reads_version_py(self):
-        script = (ROOT / "build" / "build-exe.ps1").read_text(encoding="utf-8")
+        script = (ROOT / "tools" / "packaging" / "build-exe.ps1").read_text(
+            encoding="utf-8")
         self.assertIn("version.py", script)
         self.assertIn("BuildInfo", script)
-        launcher = (ROOT / "build" / "launcher" / "Launcher.cs").read_text(
+        launcher = (ROOT / "tools" / "packaging" / "Launcher.cs").read_text(
             encoding="utf-8")
         self.assertIn("BuildInfo.Version", launcher)
 

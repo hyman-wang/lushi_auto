@@ -7,7 +7,10 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import traceback
+from datetime import datetime
+from pathlib import Path
 
 from version import __version__
 
@@ -52,6 +55,14 @@ def run(url: str, width: int = 1680, height: int = 1120) -> bool:
     成功打开并关闭返回 True；pywebview / WebView2 不可用时返回 False，
     调用方可以退回浏览器模式。
     """
+    # pywebview 的 Windows 后端（winforms）只能用 .NET Framework 汇编
+    # （System.Windows.Forms）。pythonnet 在探测运行时失败时会自动退回 coreclr，
+    # 那时 clr.AddReference('System.Windows.Forms') 必然抛 FileNotFoundException，
+    # 窗口打不开、只剩浏览器回退。这里在 import webview 之前显式钉住 netfx，
+    # 让运行时选择不再依赖探测结果。
+    if os.name == "nt":
+        os.environ.setdefault("PYTHONNET_RUNTIME", "netfx")
+
     try:
         import webview
     except Exception as exc:
@@ -75,4 +86,18 @@ def run(url: str, width: int = 1680, height: int = 1120) -> bool:
         return True
     except Exception:
         traceback.print_exc()
+        _log_failure()
         return False
+
+
+def _log_failure() -> None:
+    """把启动失败的现场落盘：exe 没有控制台，print 出来没人看得见。"""
+    try:
+        log_dir = Path(__file__).resolve().parent / "log"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with (log_dir / "window_error.log").open("a", encoding="utf8") as fh:
+            fh.write(f"\n===== {stamp} =====\n")
+            fh.write(traceback.format_exc())
+    except Exception:
+        pass

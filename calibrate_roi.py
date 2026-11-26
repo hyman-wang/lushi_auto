@@ -304,8 +304,17 @@ ROI_FRAME_SCREEN = "screen"
 
 
 def _user_config_path() -> Path:
-    """与 RecommendationConfig 读取位置一致：应用目录下的 ui_config.json。"""
-    return Path(__file__).resolve().parent / "ui_config.json"
+    """与 RecommendationConfig 读取位置一致：config.CONFIG_PATH。
+
+    便携打包版（HSARRIVER_DATA 已设）解析到固定数据目录，
+    与运行时读的是同一份文件 —— 校准保存的框不会被新版本解压覆盖掉。
+    """
+    try:
+        import config
+
+        return config.CONFIG_PATH
+    except Exception:
+        return Path(__file__).resolve().parent / "ui_config.json"
 
 
 def _stored_roi_frame() -> str:

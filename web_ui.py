@@ -144,11 +144,12 @@ def _record_battle(level: str, msg: str) -> None:
 
 
 WEB_DIR = ROOT / "web"
-CONFIG_PATH = ROOT / "ui_config.json"
 # CLI / agent 用来定位控制台的端口文件：监听端口被占用时会自动顺延
 # （8765→8785），写下来比让调用方猜端口/扫端口可靠（消费方见 hsctl.py）。
 PORT_FILE = ROOT / "log" / "ui_port.txt"
 # 站点/端口/日志缓冲来自 config.py（可通过环境变量覆盖，见 HS_HOST/HS_PORT/HS_LOG_BUFFER_SIZE）。
+# CONFIG_PATH 也来自 config.py：源码版=应用目录，便携打包版=固定数据目录
+# （HSARRIVER_DATA，升级换版本不丢配置）。
 from config import (
     DEFAULT_AUTO_CONCEDE,
     DEFAULT_AUTO_SURRENDER,
@@ -159,6 +160,7 @@ from config import (
     HOST,
     BASE_PORT,
     LOG_BUFFER_SIZE,
+    CONFIG_PATH,
     _USER_DELAY_KEYS,
     RecommendationConfig,
     feedback_settings,

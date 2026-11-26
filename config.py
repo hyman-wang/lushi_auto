@@ -4,6 +4,8 @@
 
     1. 内置默认值（本文件）
     2. ui_config.json —— Web 控制台 / 校准工具持久化的用户配置
+       （源码版=应用目录；便携打包版=HSARRIVER_DATA 指定的固定数据目录，
+        升级换版本不丢配置，见 _resolve_config_path）
     3. 环境变量 —— 机器 / 高级覆盖（如 HS_LOG_ROOT、HS_USER_NAME、HS_PORT）
 
 约定：
@@ -23,10 +25,71 @@ from typing import Optional
 
 # 仓库根目录 = 本文件所在目录（ui_config.json / cards.json / web/ 都在这里）。
 ROOT = Path(__file__).resolve().parent
-# 用户配置持久化文件路径（Web 控制台 / 校准工具读写，与代码默认值分层合并）。
-CONFIG_PATH = ROOT / "ui_config.json"
 
 _env = os.environ.get
+
+
+def _portable_data_dir() -> Optional[Path]:
+    """便携打包版的**固定**用户数据目录（与版本无关）。
+
+    单文件 exe 每换一个版本号就把 app\\ 全新解压一份（runtime 按版本分目录），
+    用户配置/校准如果留在 app\\ 里，升级时会被新 exe 里的模板覆盖归零。
+    启动器解压后用环境变量 HSARRIVER_DATA 指向固定数据目录
+    （本机为 D:\\HSArriverTurbo\\data，由启动器用 HSARRIVER_DATA 指定），
+    ui_config.json 一律放那里。
+    开发模式（仓库直跑）不设该变量 → 返回 None，行为与从前完全一致。
+    目录建不出来（盘满/权限）时也返回 None，退回 app 目录。
+    """
+    raw = _env("HSARRIVER_DATA")
+    if not raw:
+        return None
+    try:
+        path = Path(raw).expanduser()
+        path.mkdir(parents=True, exist_ok=True)
+        return path if path.is_dir() else None
+    except Exception:
+        return None
+
+
+def _resolve_config_path() -> Path:
+    """ui_config.json 的实际位置：仓库直跑 = 应用目录；便携版 = 固定数据目录。
+
+    便携版首次运行时做一次性迁移：数据目录还没有配置、但 app\\ 里带着
+    老版本留下的 ui_config.json 时，先复制过来再读 —— 升级后设置与
+    校准不再丢。目标已存在时不动（以数据目录为准）。
+    """
+    data_dir = _portable_data_dir()
+    if data_dir is None:
+        return ROOT / "ui_config.json"
+    target = data_dir / "ui_config.json"
+    if not target.exists():
+        legacy = ROOT / "ui_config.json"
+        try:
+            if legacy.exists():
+                target.write_text(legacy.read_text(encoding="utf-8"), encoding="utf-8")
+        except Exception:
+            pass
+    return target
+
+
+# 用户配置持久化文件路径（Web 控制台 / 校准工具读写，与代码默认值分层合并）。
+# 便携打包版在固定数据目录（见 _resolve_config_path），跨版本共用不丢配置。
+CONFIG_PATH = _resolve_config_path()
+
+
+def _runtime_config_path() -> Path:
+    """**运行期**的 ui_config.json 路径（与 CONFIG_PATH 同一套解析规则）。
+
+    与模块常量的区别：常量在 import 时冻结（供 save_* / web 层用，
+    测试可直接 patch config.CONFIG_PATH 换路径）；本函数在**每次调用时**
+    重新解析 —— `_user_box` / `_user_delays` 用它，因为测试会 patch
+    config.ROOT 指向临时目录来注入配置，读常量就看不到替换了。
+    便携模式下（HSARRIVER_DATA 已设）两者指向同一份固定数据目录文件。
+    """
+    data_dir = _portable_data_dir()
+    if data_dir is not None:
+        return data_dir / "ui_config.json"
+    return ROOT / "ui_config.json"
 
 
 def _load_ui_config() -> dict:
@@ -717,7 +780,7 @@ def _user_box(key: str, default=None) -> Optional[tuple[int, int, int, int]]:
     """读取 ui_config.json 顶层某个区域键，返回**客户区相对坐标**。
 
     校准工具 calibrate_roi.py 把拖拽的结果写入该文件；这里在每次创建配置时
-    应用（打包版/源码版路径一致：应用目录=本文件所在目录）。
+    应用（写读同一个 config.CONFIG_PATH：源码版=应用目录，便携版=固定数据目录）。
     未配置或格式非法时返回 None，调用方继续用代码默认值。
 
     坐标口径（详见 display_mapping 的模块文档）：**客户区相对**（基准 1920×1080），
@@ -729,8 +792,7 @@ def _user_box(key: str, default=None) -> Optional[tuple[int, int, int, int]]:
     老配置/口径不可信时按屏幕坐标换算的依据，见 `display_mapping.interpret_roi_box`。
     """
     try:
-        cfg_path = ROOT / "ui_config.json"
-        data = json.loads(cfg_path.read_text(encoding="utf-8"))
+        data = json.loads(_runtime_config_path().read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             return None
         vals = tuple(int(v) for v in data.get(key))
@@ -795,8 +857,7 @@ def _user_delays() -> dict:
     重新读文件，Web 保存后无需重启即对新开局/下回合生效。
     """
     try:
-        cfg_path = ROOT / "ui_config.json"
-        data = json.loads(cfg_path.read_text(encoding="utf-8"))
+        data = json.loads(_runtime_config_path().read_text(encoding="utf-8"))
         delays = data.get("delays") or {}
         result = {}
         for key in _USER_DELAY_KEYS:

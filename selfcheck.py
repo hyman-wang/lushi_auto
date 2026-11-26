@@ -33,7 +33,23 @@ from typing import Callable, Optional
 
 ROOT = Path(__file__).resolve().parent
 REQUIREMENTS_PATH = ROOT / "requirements.txt"
-UI_CONFIG_PATH = ROOT / "ui_config.json"
+
+
+def _ui_config_path() -> Path:
+    """ui_config.json 的实际位置：与 config.py 同一处解析。
+
+    便携打包版解析到固定数据目录（HSARRIVER_DATA），与运行时读同一份；
+    config 不可用时退回应用目录（开发模式路径）。
+    """
+    try:
+        import config
+
+        return config.CONFIG_PATH
+    except Exception:
+        return ROOT / "ui_config.json"
+
+
+UI_CONFIG_PATH = _ui_config_path()
 
 # ---------------------------------------------------------------- 结论常量
 STATUS_OK = "ok"

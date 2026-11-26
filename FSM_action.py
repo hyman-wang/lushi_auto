@@ -1678,11 +1678,18 @@ def concede_detection_state() -> dict:
 
 
 def _load_concede_config():
-    """读取自动投降配置（ui_config.json 的 auto_concede 段）。"""
+    """读取自动投降配置（ui_config.json 的 auto_concede 段）。
+
+    路径走 ``config.CONFIG_PATH``：便携打包版解析到固定数据目录
+    （HSARRIVER_DATA），与网页保存写到的是同一份文件。以前硬编码
+    ``__file__`` 同目录，便携版里那份文件不存在 → 永远读默认值
+    （enabled=False），网页保存了也显示"已关闭"、实际也不生效。
+    """
     try:
         import json
-        from pathlib import Path
-        p = Path(__file__).resolve().parent / "ui_config.json"
+        import config
+
+        p = config.CONFIG_PATH
         ac = json.loads(p.read_text(encoding="utf-8")).get("auto_concede") or {}
         return {
             "enabled": bool(ac.get(
@@ -1705,11 +1712,14 @@ def _load_surrender_config():
     """读取卡组识别投降配置（ui_config.json 的 auto_surrender 段）。
 
     每次都读文件：网页保存后立即生效，不用重启自动化。
+    路径同 ``_load_concede_config``：走 ``config.CONFIG_PATH``（便携版 =
+    固定数据目录），否则便携版里永远读不到用户保存的卡组库。
     """
     try:
         import json
-        from pathlib import Path
-        path = Path(__file__).resolve().parent / "ui_config.json"
+        import config
+
+        path = config.CONFIG_PATH
         raw = json.loads(path.read_text(encoding="utf-8")).get("auto_surrender")
         if not isinstance(raw, dict):
             return dict(DEFAULT_AUTO_SURRENDER)
